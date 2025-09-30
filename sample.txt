@@ -1,0 +1,33 @@
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+
+    // Set Azure Free Plan origin
+    url.hostname = "timesnownews-chhrfbhpbuesb6a6.centralindia-01.azurewebsites.net";
+    url.protocol = "https:";
+
+    // Fetch request from Azure
+    const response = await fetch(url.toString(), {
+      method: request.method,
+      headers: request.headers,
+      body: request.method !== "GET" && request.method !== "HEAD" ? await request.text() : undefined,
+    });
+
+    // Create new headers for caching
+    const newHeaders = new Headers(response.headers);
+
+    // Apply caching rules
+    if (url.pathname.startsWith("/api/news")) {
+      newHeaders.set("Cache-Control", "public, max-age=60, s-maxage=60"); // cache API for 1 min
+    } else if (url.pathname === "/" || url.pathname.startsWith("/category")) {
+      newHeaders.set("Cache-Control", "public, max-age=600, s-maxage=600"); // cache pages for 10 min
+    } else {
+      newHeaders.set("Cache-Control", "public, max-age=3600, s-maxage=3600"); // cache static assets 1h
+    }
+
+    return new Response(response.body, {
+      status: response.status,
+      headers: newHeaders,
+    });
+  },
+};
